@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thư viện sách: lượt đọc và yêu thích</title>
+<meta name="claude:search" content="Thư viện sách theo ngành đại học: xem lượt đọc, lượt thích, tìm kiếm nhị phân, bảng Big-O, tệp CSV và trò chuyện với trợ lý sách. Không mua bán sách.">
+<style>
+:root{--bg:#eef3f0;--card:#fff;--ink:#17302a;--line:#b9cbc3;--accent:#1f6f5c;--hit:#f2c14e;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#10201c;--card:#182e28;--ink:#e6f0ec;--line:#3a564d;--accent:#6fc2a8;--hit:#8a6a14;color-scheme:dark}}
+body{margin:0 auto;max-width:860px;padding:16px;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Noto Sans TC",sans-serif}
+h1{font:700 2rem/1.2 Georgia,serif;margin:8px 0}
+h2{font-size:1.1rem;margin:0 0 8px}
+section{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--accent);padding:16px;margin:16px 0}
+input,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:6px 10px;margin:2px}
+button{cursor:pointer;border-color:var(--accent)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+td,th{border-bottom:1px solid var(--line);padding:6px;text-align:left}
+.cell{display:inline-block;border:1px solid var(--line);padding:2px 8px;margin:2px}
+.hit{background:var(--hit)}
+.frame{border:2px solid var(--accent);background:var(--card)}
+header{padding:8px 16px}
+nav{display:grid;grid-template-columns:repeat(5,1fr);background:var(--accent)}
+nav button{margin:0;border:0;border-radius:0;background:var(--accent);color:var(--bg);padding:10px 2px;font-weight:600}
+nav button small{display:block;font-weight:400}
+nav button[aria-pressed=true]{background:var(--card);color:var(--ink)}
+section{margin:0;border:0;min-height:360px}
+@media(max-width:560px){nav{grid-template-columns:1fr 1fr}nav button:first-child{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<div class="frame">
+<header>
+<h1>Thư viện sách 靜宜大學</h1>
+<p>Sách tham khảo theo ngành của Đại học Tĩnh Nghi (tên sách là ví dụ).</p>
+<p>Xem và kiểm tra lượt đọc, lượt yêu thích của sách. Không mua bán, không trao đổi. Số liệu ban đầu là dữ liệu mẫu.</p>
+
+</header>
+<nav><button data-tab="home" aria-pressed="true">Trang chủ<small>第8章</small></button><button data-tab="store" aria-pressed="false">Kho sách<small>第15章</small></button><button data-tab="bigo" aria-pressed="false">Độ phức tạp<small>第9章</small></button><button data-tab="file" aria-pressed="false">Tệp tin<small>第14章</small></button><button data-tab="chat" aria-pressed="false">Trợ lý AI<small>第20章</small></button></nav>
+<section id="home">
+<h2>第8章 Tìm kiếm nhị phân</h2>
+<input id="q" placeholder="Nhập tên sách hoặc mã (ví dụ S005)" aria-label="Tên hoặc mã sách"><button id="find">Tìm sách</button>
+<div id="result" aria-live="polite"></div>
+<h2>Sách đề xuất cho bạn</h2>
+<ol id="rec"></ol></section>
+<section id="store" hidden>
+<h2>第15章 Cơ sở dữ liệu</h2>
+<p id="db"></p>
+<label>Ngành <select id="dep" style="font:inherit;color:inherit;background:var(--card);max-width:100%"></select></label>
+<div class="scroll"><table id="list"></table></div>
+<input id="title" placeholder="Tên sách mới" aria-label="Tên sách mới"><input id="cat" placeholder="Ngành (ví dụ: 法律系)" aria-label="Ngành"><button id="add">Thêm sách</button>
+</section>
+<section id="bigo" hidden>
+<h2>第9章 Độ phức tạp Big-O</h2>
+<p>Số bước tối đa khi tìm trong n cuốn sách đã sắp xếp.</p>
+<div class="scroll"><table id="big"></table></div>
+<p>Tìm tuần tự là O(n), tìm nhị phân là O(log n), sắp xếp trước khi tìm là O(n log n).</p>
+</section>
+<section id="file" hidden>
+<h2>第14章 Cấu trúc tệp tin</h2>
+<p>Tệp CSV: dòng đầu là tên trường, mỗi dòng sau là một bản ghi.</p>
+<button id="exp">Xuất tệp CSV</button>
+<label>Nhập tệp CSV <input type="file" id="imp" accept=".csv"></label>
+<pre class="scroll" id="preview"></pre>
+</section>
+<section id="chat" hidden>
+<h2>第20章 Trò chuyện với trợ lý sách</h2>
+<div id="log" aria-live="polite" style="max-height:260px;overflow:auto;white-space:pre-line"><p><b>Trợ lý:</b> Chào bạn! Hãy hỏi: "sách ngành luật", "sách đọc nhiều nhất", "sách được thích nhất", "gợi ý cho mình".</p></div>
+<input id="msg" placeholder="Nhập câu hỏi" aria-label="Câu hỏi" style="width:70%"><button id="send">Gửi</button>
+</section>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/đ/g,'d').trim();
+let books=`英國語文|Ngữ pháp tiếng Anh học thuật
+西班牙語文|Giao tiếp tiếng Tây Ban Nha
+日本語文|Nhập môn tiếng Nhật
+中國文學|Lịch sử văn học Trung Quốc
+台灣文學|Văn học Đài Loan hiện đại
+社會工作與兒童少年福利|Công tác xã hội với trẻ em
+法律|Đại cương pháp luật
+生態人文|Con người và sinh thái
+大眾傳播|Sản xuất nội dung truyền thông
+財務工程|Toán tài chính
+應用化學|Hóa học phân tích
+食品營養|Dinh dưỡng học cơ bản
+化粧品科學|Khoa học mỹ phẩm
+企業管理|Nguyên lý quản trị
+國際企業|Kinh doanh quốc tế
+會計|Nguyên lý kế toán
+觀光事業|Quản trị du lịch
+財務金融|Thị trường tài chính
+行銷與數位經營管理|Tiếp thị số
+資訊管理|Hệ thống thông tin quản lý
+資訊工程|Cấu trúc dữ liệu và giải thuật
+人工智慧應用|Trí tuệ nhân tạo ứng dụng
+資料科學暨大數據分析與應用|Phân tích dữ liệu lớn`.split('\n').map((l,i)=>{const [d,t]=l.split('|');return {id:i+1,title:t,cat:d+'系',reads:200+(i*137)%700,likes:40+(i*53)%250};});
+const taste={};
+let db=null;
+
+function save(){
+  if(!db)return;
+  try{const s=db.transaction('books','readwrite').objectStore('books');s.clear();books.forEach(b=>s.put(b));}catch(e){}
+}
+function openDB(){
+  const fail=()=>$('db').textContent='Trình duyệt không cho lưu: dữ liệu sẽ mất khi tải lại trang.';
+  try{
+    const r=indexedDB.open('thuvien_tinhnghi',1);
+    r.onupgradeneeded=()=>r.result.createObjectStore('books',{keyPath:'id'});
+    r.onerror=fail;
+    r.onsuccess=()=>{
+      db=r.result;
+      const g=db.transaction('books').objectStore('books').getAll();
+      g.onsuccess=()=>{if(g.result.length)books=g.result;else save();render();$('db').textContent='Bảng books (khóa chính: id) được lưu trong IndexedDB.';};
+    };
+  }catch(e){fail();}
+}
+
+const sorted=()=>[...books].sort((a,b)=>norm(a.title)<norm(b.title)?-1:norm(a.title)>norm(b.title)?1:0);
+
+const code=id=>'S'+String(id).padStart(3,'0');
+$('find').onclick=()=>{
+  const raw=norm($('q').value);
+  if(!raw){$('result').textContent='Hãy nhập tên hoặc mã sách.';return;}
+  const byId=/^s?\d+$/.test(raw),key=byId?Number(raw.replace('s','')):raw;
+  const val=b=>byId?b.id:norm(b.title),match=b=>byId?b.id===key:val(b).startsWith(key);
+  const a=byId?[...books].sort((x,y)=>x.id-y.id):sorted();
+  let lo=0,hi=a.length,steps=[];
+  while(lo<hi){
+    const mid=(lo+hi)>>1;
+    steps.push(`Bước ${steps.length+1}: xét vị trí ${mid+1}, ${byId?code(a[mid].id):esc(a[mid].title)}`);
+    if(val(a[mid])<key)lo=mid+1;else hi=mid;
+  }
+  const found=a[lo]&&match(a[lo]),i=a.findIndex(match);
+  $('result').innerHTML=`<p><b>${found?`${code(a[lo].id)} ${esc(a[lo].title)} (${esc(a[lo].cat)}): ${a[lo].reads} lượt đọc, ${a[lo].likes} lượt thích.`:'Không tìm thấy. Hãy nhập mã hoặc phần đầu của tên sách.'}</b></p>
+  <details><summary>Các bước tìm: nhị phân ${steps.length}, tuần tự ${i<0?a.length:i+1}</summary><p>${steps.join('<br>')}</p></details>`;
+};
+$('q').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)$('find').click();};
+document.querySelector('nav').onclick=e=>{
+  const t=e.target.closest('button');if(!t)return;
+  document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-pressed',x===t));
+  document.querySelectorAll('section').forEach(x=>x.hidden=x.id!==t.dataset.tab);
+};
+
+function render(){
+  const cur=$('dep').value;
+  $('dep').innerHTML='<option value="">Tất cả các ngành</option>'+[...new Set(books.map(b=>b.cat))].map(c=>`<option${c===cur?' selected':''}>${esc(c)}</option>`).join('');
+  $('list').innerHTML='<tr><th>Mã</th><th>Tên sách</th><th>Ngành</th><th>Đọc</th><th>Thích</th><th></th></tr>'+
+  books.filter(b=>!$('dep').value||b.cat===$('dep').value).sort((a,b)=>b.reads-a.reads).map(b=>`<tr><td>${code(b.id)}</td><td>${esc(b.title)}</td><td>${esc(b.cat)}</td><td>${b.reads}</td><td>${b.likes}</td><td><button data-id="${b.id}" data-f="reads">Đọc</button><button data-id="${b.id}" data-f="likes">Thích</button></td></tr>`).join('');
+  $('big').innerHTML='<tr><th>n</th><th>O(n)</th><th>O(log n)</th><th>O(n log n)</th></tr>'+
+  [books.length,100,10000,1000000].map(n=>`<tr><td>${n}</td><td>${n}</td><td>${Math.floor(Math.log2(n))+1}</td><td>${Math.round(n*Math.log2(n))}</td></tr>`).join('');
+  $('preview').textContent=toCSV();
+  const max=Math.max(1,...books.map(b=>b.reads+2*b.likes));
+  const total=Object.values(taste).reduce((s,v)=>s+v,0)||1;
+  $('rec').innerHTML=books.map(b=>({b,score:.6*(taste[b.cat]||0)/total+.4*(b.reads+2*b.likes)/max}))
+  .sort((x,y)=>y.score-x.score).slice(0,3)
+  .map(x=>`<li>${code(x.b.id)} ${esc(x.b.title)} <button data-id="${x.b.id}" data-f="reads">Đọc</button><button data-id="${x.b.id}" data-f="likes">Thích</button> (điểm ${x.score.toFixed(2)}, ${taste[x.b.cat]?'hợp sở thích của bạn':'đang được nhiều người đọc'})</li>`).join('');
+}
+
+$('dep').onchange=render;
+$('list').onclick=$('rec').onclick=e=>{
+  const {id,f}=e.target.dataset;if(!id)return;
+  const b=books.find(x=>x.id==id);b[f]++;
+  taste[b.cat]=(taste[b.cat]||0)+(f==='likes'?2:1);
+  save();render();
+};
+$('add').onclick=()=>{
+  const title=$('title').value.trim(),cat=$('cat').value.trim()||'Khác';
+  if(!title)return $('title').focus();
+  books.push({id:Math.max(0,...books.map(b=>b.id))+1,title,cat,reads:0,likes:0});
+  $('title').value=$('cat').value='';save();render();
+};
+
+const quote=s=>`"${String(s).replace(/"/g,'""')}"`;
+function toCSV(){return 'id,title,cat,reads,likes\n'+books.map(b=>[b.id,quote(b.title),quote(b.cat),b.reads,b.likes].join(',')).join('\n');}
+$('exp').onclick=async()=>{
+  const d=await dl;
+  if(d){try{await d.save({filename:'books.csv',data:'\ufeff'+toCSV()});}catch(e){}return;}
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+toCSV()],{type:'text/csv'}));
+  a.download='books.csv';a.click();
+};
+$('imp').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  const rows=(await file.text()).trim().split(/\r?\n/).slice(1).map(line=>
+    (line.match(/("(?:[^"]|"")*"|[^,]+)/g)||[]).map(v=>v.replace(/^"|"$/g,'').replace(/""/g,'"')));
+  const data=rows.filter(r=>r.length===5).map((r,i)=>({id:i+1,title:r[1],cat:r[2],reads:+r[3]||0,likes:+r[4]||0}));
+  if(data.length){books=data;save();render();}else $('preview').textContent='Tệp không đúng định dạng id,title,cat,reads,likes.';
+  e.target.value='';
+};
+
+const alias='英國:tieng anh|西班牙:tay ban nha|日本:tieng nhat|中國:van hoc trung|台灣:van hoc dai loan|社會工作:cong tac xa hoi|法律:luat,phap luat|生態:sinh thai|大眾傳播:truyen thong|財務工程:toan tai chinh,ky thuat tai chinh|應用化學:hoa|食品:dinh duong,thuc pham|化粧品:my pham|企業管理:quan tri kinh doanh,quan ly doanh nghiep|國際企業:kinh doanh quoc te|會計:ke toan|觀光:du lich|財務金融:tai chinh ngan hang,thi truong tai chinh|行銷:marketing,tiep thi|資訊管理:quan ly thong tin,he thong thong tin|資訊工程:cong nghe thong tin,ky thuat may tinh,lap trinh|人工智慧:tri tue nhan tao,ai|資料科學:du lieu'.split('|').map(x=>x.split(':'));
+const show=b=>`• ${code(b.id)} ${b.title} (${b.cat}): ${b.reads} lượt đọc, ${b.likes} lượt thích`;
+const topBooks=(f,l=books)=>[...l].sort((a,b)=>b[f]-a[f]).slice(0,3).map(show).join('\n');
+const why=`giúp viết bài và đọc tài liệu chuyên ngành chính xác hơn
+luyện phản xạ nói trong tình huống hằng ngày
+xây nền chữ viết và ngữ pháp trước khi học nâng cao
+cho bạn cái nhìn tổng quát về các thời kỳ và tác giả
+giúp hiểu xã hội và con người Đài Loan qua tác phẩm
+trang bị cách lắng nghe và hỗ trợ trẻ em
+giúp nắm quyền và nghĩa vụ cơ bản trong đời sống
+giải thích mối quan hệ giữa con người và môi trường
+hướng dẫn cách làm nội dung rõ ràng, có trách nhiệm
+là nền tảng để tính lãi suất, rủi ro và định giá
+giúp hiểu cách xác định thành phần của một mẫu chất
+giúp bạn biết cách ăn uống cân bằng và có cơ sở
+giải thích thành phần và độ an toàn của mỹ phẩm
+giúp hiểu cách lập kế hoạch và điều hành một tổ chức
+hữu ích nếu bạn quan tâm xuất nhập khẩu và thị trường nước ngoài
+giúp đọc được báo cáo tài chính
+cho biết cách thiết kế và phục vụ một chuyến đi
+giúp hiểu cách vận hành của cổ phiếu, trái phiếu và ngân hàng
+hướng dẫn tiếp cận khách hàng trên môi trường trực tuyến
+cho thấy doanh nghiệp dùng dữ liệu và phần mềm ra sao
+là nền tảng để viết chương trình chạy nhanh
+giới thiệu cách AI được dùng vào bài toán thực tế
+giúp rút ra kết luận từ lượng dữ liệu lớn`.split('\n');
+let lastId=0;
+function reply(text){
+  const t=norm(text),has=w=>new RegExp(`(^|[^a-z])(${w})([^a-z]|$)`).test(t);
+  const dep=alias.find(([zh,v])=>text.includes(zh)||v.split(',').some(has));
+  if(has('tai sao|vi sao|sao nen|sao phai|ly do|co gi hay|co ich')){
+    const c=t.match(/(^|[^a-z])s0*(\d+)/);
+    const b=c?books.find(x=>x.id===Number(c[2])):books.find(x=>t.includes(norm(x.title)))||(dep&&books.find(x=>x.cat.includes(dep[0])))||books.find(x=>x.id===lastId);
+    if(!b)return 'Bạn muốn hỏi về cuốn nào? Hãy ghi mã sách, ví dụ "tại sao nên đọc S007".';
+    return `Nên đọc ${code(b.id)} ${b.title} vì cuốn này ${why[b.id-1]&&b.cat.endsWith('系')&&b.id<=23?why[b.id-1]:'thuộc ngành '+b.cat}. Sách đang có ${b.reads} lượt đọc và ${b.likes} lượt thích.`;
+  }
+  const list=dep?books.filter(b=>b.cat.includes(dep[0])):books.filter(b=>t.includes(norm(b.title)));
+  const field=has('thich|yeu thich')?'likes':'reads';
+  if(list.length){list.forEach(b=>taste[b.cat]=(taste[b.cat]||0)+1);render();const groups=['英國 西班牙 日本','中國 台灣 社會工作 法律 生態 大眾傳播','財務工程 應用化學 食品 化粧品','企業管理 國際企業 會計 觀光 財務金融 行銷','資訊管理 資訊工程 人工智慧 資料科學'].map(g=>g.split(' '));
+    const group=b=>groups.findIndex(g=>g.some(k=>b.cat.includes(k)));
+    const main=[...list].sort((a,b)=>b[field]-a[field]).slice(0,3),near=list.map(group);
+    const more=books.filter(b=>!main.includes(b)).sort((a,b)=>near.includes(group(b))-near.includes(group(a))||b[field]-a[field]).slice(0,3-main.length);
+    return 'Mình tìm được:\n'+main.map(show).join('\n')+(more.length?'\nBạn có thể đọc thêm:\n'+more.map(show).join('\n'):'');}
+  if(has('goi y|nen doc|de xuat')){const best=Object.keys(taste).sort((a,b)=>taste[b]-taste[a])[0];
+    return best?`Bạn đang quan tâm ${best}:\n`+topBooks('reads',[...books].sort((a,b)=>(b.cat===best)-(a.cat===best)||b.reads-a.reads).slice(0,3)):'Bạn học ngành nào? Trong lúc đó, đây là sách được đọc nhiều:\n'+topBooks('reads');}
+  if(has('nhieu nhat|pho bien|thich nhat|hot'))return topBooks(field);
+  if(has('bao nhieu'))return `Thư viện có ${books.length} cuốn sách.`;
+  if(has('chao|hello|hi'))return 'Chào bạn! Bạn đang học ngành nào?';
+  if(has('cam on'))return 'Không có gì, chúc bạn đọc sách vui!';
+  return 'Mình chưa hiểu. Mình chỉ trả lời về sách trong thư viện, ví dụ: "sách ngành kế toán" hoặc "gợi ý cho mình".';
+}
+const ai=window.claude?.use?window.claude.use('sample'):Promise.resolve(null);
+const dl=window.claude?.use?window.claude.use('downloads'):Promise.resolve(null);
+const history=[];let busy=false;
+function line(who,text){
+  const p=document.createElement('p'),n=document.createElement('b'),v=document.createElement('span');
+  n.textContent=who+': ';v.textContent=text;p.append(n,v);$('log').append(p);$('log').scrollTop=$('log').scrollHeight;return v;
+}
+async function send(){
+  const q=$('msg').value.trim();if(!q||busy)return;
+  busy=true;$('msg').value='';line('Bạn',q);
+  const out=line('Trợ lý','Đang trả lời...');
+  try{
+    const sample=await ai;
+    const rules=`Bạn là trợ lý của một thư viện sách đại học. Trò chuyện tự nhiên, ngắn gọn, bằng ngôn ngữ của người dùng, không dùng Markdown. Khi nói về sách trong thư viện, chỉ dùng dữ liệu mẫu sau (CSV), không bịa số liệu. Khi người dùng hỏi về sách hoặc nêu sở thích, luôn gợi ý 2 đến 3 cuốn phù hợp nhất (kể cả từ ngành gần), mỗi cuốn kèm một câu lý do. Luôn ghi mã sách trước tên sách, mã là S cộng với id đủ 3 chữ số (id 7 là S007):\n${toCSV()}\nSở thích theo ngành (điểm): ${JSON.stringify(taste)}`;
+    let answer;
+    if(sample){
+      const msgs=[{role:'user',content:rules},{role:'assistant',content:'Mình đã hiểu.'},...history.slice(-8),{role:'user',content:q}];
+      answer=(await sample(msgs,{cache:false,onText:({text})=>{out.textContent=text;}})).text;
+    }else{
+      const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({system:rules,messages:[...history.slice(-8),{role:'user',content:q}]})});
+      if(!r.ok)throw new Error('server');
+      answer=(await r.json()).text;
+    }
+    out.textContent=answer;$('log').scrollTop=$('log').scrollHeight;
+    lastId=Number(answer.match(/S(\d{3})/)?.[1])||lastId;
+    history.push({role:'user',content:q},{role:'assistant',content:answer});
+  }catch(e){const a=reply(q);lastId=Number(a.match(/S(\d{3})/)?.[1])||lastId;out.textContent='AI chưa trả lời được. Trả lời theo từ khóa: '+a;}
+  finally{busy=false;}
+}
+$('send').onclick=send;
+$('msg').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)send();};
+
+render();openDB();
+</script>
+</body>
+</html>
